@@ -17,7 +17,8 @@ public sealed class DashSegmentInformation(
     string initialization,
     string indexRange,
     IList<string>? backupUrls = default,
-    int? codecId = default)
+    int? codecId = default,
+    string? frameRate = default)
 {
 
     /// <summary>
@@ -74,6 +75,11 @@ public sealed class DashSegmentInformation(
     /// 编解码器 Id.
     /// </summary>
     public int? CodecId { get; set; } = codecId;
+
+    /// <summary>
+    /// 帧率（如 "30.303" 或 "16000/672"），仅视频流有值.
+    /// </summary>
+    public string? FrameRate { get; } = frameRate;
 
     /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is DashSegmentInformation information && Id == information.Id;

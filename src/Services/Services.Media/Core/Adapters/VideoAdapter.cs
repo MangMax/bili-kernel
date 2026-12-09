@@ -628,7 +628,8 @@ internal static class VideoAdapter
                     video.SegmentBase.Initialization,
                     video.SegmentBase.IndexRange,
                     video.BackupUrl,
-                    video.CodecId);
+                    video.CodecId,
+                    video.FrameRate);
 
                 videos.Add(seg);
             }
