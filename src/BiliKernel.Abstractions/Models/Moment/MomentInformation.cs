@@ -55,6 +55,9 @@ public sealed class MomentInformation
     /// </summary>
     public UserProfile? User { get; }
 
+    /// <summary>发布者的大会员状态，无法确认时为空.</summary>
+    public bool? IsAuthorVip { get; init; }
+
     /// <summary>
     /// 提示文本，用来标识发布时间.
     /// </summary>

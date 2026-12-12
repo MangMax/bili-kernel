@@ -18,6 +18,7 @@ using Richasy.BiliKernel.Bili.Authorization;
 using Richasy.BiliKernel.Http;
 using Richasy.BiliKernel.Models.Authorization;
 using Richasy.BiliKernel.Models.Media;
+using Richasy.BiliKernel.Models.Moment;
 using Richasy.BiliKernel.Services.Media;
 
 namespace Richasy.BiliKernel.Tests;
@@ -109,6 +110,93 @@ public sealed class GrpcCardCategoryTests
         var video = Assert.IsType<VideoInformation>(moment.Data);
         Assert.Equal("123", video.Identifier.Id);
         Assert.True(video.GetExtensionIfNotNull<bool>(VideoExtensionDataId.IsChargingExclusive));
+    }
+
+    [Theory]
+    [InlineData(1, 5, 5, true)]
+    [InlineData(1, 0, 0, true)]
+    [InlineData(0, 5, 5, false)]
+    [InlineData(null, 5, 5, null)]
+    [InlineData(2, 5, 5, null)]
+    [InlineData(1, 6, 5, null)]
+    [InlineData(1, 5, 6, null)]
+    public async Task MomentVipRequiresKnownStatusAndConsistentAuthor(int? status, long moduleId, long uid, bool? expected)
+    {
+        var item = CreateMoment(5, status);
+        item.Modules[0].ModuleAuthor.Mid = moduleId;
+        item.Extend.Uid = uid;
+
+        var moment = await ReadMomentAsync(item);
+
+        Assert.Equal("5", moment.User?.Id);
+        Assert.Equal(expected, moment.IsAuthorVip);
+    }
+
+    [Fact]
+    public async Task ForwardKeepsOriginalVipSeparateFromExpiredForwarder()
+    {
+        var item = CreateMoment(5, 0);
+        item.CardType = DynamicType.Forward;
+        item.Modules[1].ModuleDynamic = new()
+        {
+            Type = ModuleDynamicType.MdlDynForward, DynForward = new() { Item = CreateMoment(6, 1) },
+        };
+
+        var forward = await ReadMomentAsync(item);
+
+        Assert.False(forward.IsAuthorVip);
+        var original = Assert.IsType<MomentInformation>(forward.Data);
+        Assert.Equal("6", original.User?.Id);
+        Assert.True(original.IsAuthorVip);
+    }
+
+    [Fact]
+    public async Task SeasonMomentOmitsAuthorVipEvenWithGenericCardType()
+    {
+        var item = CreateMoment(5, 1);
+        item.Modules[1].ModuleDynamic = new()
+        {
+            Type = ModuleDynamicType.MdlDynPgc, DynPgc = new() { SeasonId = 9, Cover = "https://example.com/cover.jpg" },
+        };
+
+        var moment = await ReadMomentAsync(item);
+
+        Assert.IsType<EpisodeInformation>(moment.Data);
+        Assert.Null(moment.IsAuthorVip);
+    }
+
+    private static DynamicItem CreateMoment(long id, int? status) => new()
+    {
+        CardType = DynamicType.Draw,
+        Extend = new() { Uid = id, DynIdStr = "123" },
+        Modules =
+        {
+            new Module
+            {
+                ModuleType = DynModuleType.ModuleAuthor,
+                ModuleAuthor = new()
+                {
+                    Mid = id,
+                    Author = new()
+                    {
+                        Mid = id, Name = "Author", Face = "https://example.com/avatar.jpg",
+                        Vip = status is int value ? new() { Status = value, Type = 2 } : null,
+                    },
+                },
+            },
+            new Module { ModuleType = DynModuleType.ModuleDynamic, ModuleDynamic = new() { Type = ModuleDynamicType.MdlDynDraw, DynDraw = new() } },
+        },
+    };
+
+    private static async Task<MomentInformation> ReadMomentAsync(DynamicItem item)
+    {
+        var reply = new DynAllReply { DynamicList = new() { List = { item } } };
+        using var handler = new GrpcHandler(reply);
+        using var client = new BiliHttpClient(handler);
+        var token = new FakeTokenResolver { Token = new BiliToken { AccessToken = "synthetic-app-token" } };
+        var service = new MomentDiscoveryService(client, new BiliAuthenticator(null, token), token);
+        var view = await service.GetComprehensiveMomentsAsync().ConfigureAwait(false);
+        return Assert.Single(view.Moments);
     }
 
     private sealed class NoToken : IBiliTokenResolver

@@ -77,7 +77,7 @@ internal sealed class PlayerClient
         if (responseObj.Arc.SeasonId != 0)
         {
             var pageResponse = await GetWebVideoPageResponseAsync(responseObj.Arc.Aid.ToString(), cancellationToken).ConfigureAwait(false);
-            seasons = pageResponse.View.ugc_season?.sections?.Select(p => p.ToVideoSeason()).ToList();
+            seasons = pageResponse.View.ugc_season?.sections?.Select(p => p.ToVideoSeason(pageResponse.View.ugc_season.title)).ToList();
         }
 
         return responseObj.ToVideoPlayerView(seasons);

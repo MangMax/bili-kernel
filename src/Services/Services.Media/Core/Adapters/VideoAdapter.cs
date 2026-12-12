@@ -1,4 +1,4 @@
-﻿// Copyright (c) Richasy. All rights reserved.
+// Copyright (c) Richasy. All rights reserved.
 // Licensed under the MIT License.
 
 using Bilibili.App.Playurl.V1;
@@ -386,6 +386,16 @@ internal static class VideoAdapter
         return new VideoSeason(id, title, videos);
     }
 
+    public static VideoSeason ToVideoSeason(this VideoPageSection section, string? seasonTitle)
+    {
+        var baseSeason = section.ToVideoSeason();
+        // 合集只有一个分区时，分区标题通常是占位的「正片」，展示合集名更有意义.
+        var title = string.IsNullOrWhiteSpace(baseSeason.Title) || baseSeason.Title == "正片"
+            ? seasonTitle ?? baseSeason.Title
+            : baseSeason.Title;
+        return new VideoSeason(baseSeason.Id, title, baseSeason.Videos.ToList());
+    }
+
     public static PlayerProgress ToPlayerProgress(this ViewReply reply)
     {
         // 当历史记录为空，或者当前视频为交互视频时（交互视频按照节点记录历史），返回 null.
@@ -488,7 +498,7 @@ internal static class VideoAdapter
         var vinfo = response.View.ToVideoInformation();
         var userCommunity = response.Card.ToUserCommunityInformation();
         var parts = response.View.pages?.Select(p => p.ToVideoPart()).ToList();
-        var seasons = response.View.ugc_season?.sections?.Select(p => p.ToVideoSeason()).ToList();
+        var seasons = response.View.ugc_season?.sections?.Select(p => p.ToVideoSeason(response.View.ugc_season.title)).ToList();
         var recommends = response.Related?.Select(p => p.ToVideoInformation()).ToList();
         var tags = response.Tags?.Select(p => new BiliTag(p.tag_id.ToString(), p.tag_name)).ToList();
         var ratio = BasicExtensions.CalcVideoAspectRatio(response.View.dimension.width, response.View.dimension.height);

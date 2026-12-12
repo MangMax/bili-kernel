@@ -54,9 +54,18 @@ internal static class MomentAdapter
             momentData = GetMomentContent(mainModule);
         }
 
-        if (userModule != null)
+        bool? isAuthorVip = null;
+        if (userModule?.Author is { } author)
         {
-            var author = userModule.Author;
+            // 只认当前发布者的有效状态，过期后仍可能保留会员类型.
+            if (momentType != MomentItemType.Pgc && item.CardType != DynamicType.Pgc
+                && author.Mid > 0 && (userModule.Mid == 0 || userModule.Mid == author.Mid)
+                && (item.Extend.Uid == 0 || item.Extend.Uid == author.Mid)
+                && author.Vip?.Status is 0 or 1)
+            {
+                isAuthorVip = author.Vip.Status == 1;
+            }
+
             user = UserAdapterBase.CreateUserProfile(author.Mid, author.Name, author.Face, 64d);
             tip = userModule.PtimeLabelText;
         }
@@ -118,7 +127,10 @@ internal static class MomentAdapter
             replyId,
             momentType,
             momentData,
-            description);
+            description)
+        {
+            IsAuthorVip = isAuthorVip,
+        };
     }
 
     /// <summary>

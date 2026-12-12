@@ -54,6 +54,15 @@ public sealed class CommentInformation
     /// </summary>
     public string RootId { get; }
 
+    /// <summary>直接父评论 Id，缺失时为 0.</summary>
+    public string ParentId { get; init; } = "0";
+
+    /// <summary>评论区所属 UP 主 Id.</summary>
+    public long UpMid { get; init; }
+
+    /// <summary>接口随评论返回的回复，可能仅为预览.</summary>
+    public IReadOnlyList<CommentInformation> Replies { get; init; } = [];
+
     /// <summary>
     /// 是否置顶.
     /// </summary>
