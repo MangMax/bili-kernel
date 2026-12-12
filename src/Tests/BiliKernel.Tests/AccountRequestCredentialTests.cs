@@ -62,6 +62,33 @@ public sealed class AccountRequestCredentialTests
         Assert.False(request.Query.ContainsKey("access_key"));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProgressReportUsesTheActiveAccountSession(bool androidHd)
+    {
+        var cookies = new FakeCookiesResolver();
+        cookies.SaveCookies(new Dictionary<string, string> { ["SESSDATA"] = "test-session", ["bili_jct"] = "test-csrf" });
+        var tokens = new FakeTokenResolver { IsAndroidHdToken = androidHd, Token = new BiliToken { AccessToken = "app-token" } };
+        var auth = new BiliAuthenticator(cookies, tokens);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.bilibili.com/x/v2/history/report");
+
+        auth.AuthorizeRestRequest(request, new() { ["aid"] = "123", ["cid"] = "456", ["progress"] = "17" });
+
+        var body = await request.Content!.ReadAsStringAsync();
+        Assert.Contains("progress=17", body);
+        if (androidHd)
+        {
+            Assert.Contains("SESSDATA=test-session", request.Headers.GetValues("Cookie").Single());
+            Assert.Contains("csrf=test-csrf", body);
+            Assert.DoesNotContain("access_key=", body);
+        }
+        else
+        {
+            Assert.Contains("access_key=app-token", body);
+        }
+    }
+
     [Fact]
     public async Task PlayerMetadataUsesWebWbiWithoutTheAppToken()
     {

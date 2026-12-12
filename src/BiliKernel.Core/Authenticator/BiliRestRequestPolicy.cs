@@ -15,6 +15,15 @@ internal static class BiliRestRequestPolicy
     internal static (BiliAuthorizeExecutionSettings Settings, Dictionary<string, string>? Parameters) Prepare(
         HttpRequestMessage request, Dictionary<string, string>? parameters, BiliAuthorizeExecutionSettings? settings, bool isAndroidHdToken)
     {
+        if (isAndroidHdToken && request.Method == HttpMethod.Post
+            && request.RequestUri?.GetLeftPart(UriPartial.Path) == BiliApis.Video.ProgressReport)
+        {
+            request.Headers.Referrer ??= BilibiliWeb;
+            var web = BiliAuthorizeExecutionSettings.CookieOnly(BiliApiType.None, needCSRF: true);
+            web.SkipBuild = web.SkipSign = true;
+            return (web, WithoutAppToken(parameters));
+        }
+
         var endpoint = request.Method == HttpMethod.Get ? request.RequestUri?.GetLeftPart(UriPartial.Path) : null;
         switch (endpoint)
         {
